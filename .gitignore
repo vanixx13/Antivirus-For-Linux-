@@ -96,6 +96,8 @@ models/*.pickle
 build/
 dist/
 *.exe
+av
+av_gui
 
 # OS / trash
 .Trash-1000/
