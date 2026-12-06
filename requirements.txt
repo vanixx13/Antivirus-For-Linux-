@@ -1,0 +1,15 @@
+# Core dependencies
+scikit-learn>=1.2
+numpy>=1.24
+
+# External API scanning (optional — only if you use --api)
+requests>=2.31
+
+# .env loading (optional)
+python-dotenv>=1.0
+
+# Modern Windows-native GUI (PyQt6)
+PyQt6>=6.5
+
+# Building standalone .exe
+pyinstaller>=6.0
