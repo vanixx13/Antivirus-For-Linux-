@@ -1,145 +1,117 @@
-# ML Antivirus (офлайн-первый, для Windows)
+# ML Antivirus (offline-first, Linux)
 
-Простой антивирус на базе машинного обучения, работающий **полностью локально** — без внешних API-ключей, без регистрации и без отправки файлов куда-то в сеть. Собирается в один `.exe` файл, который запускается двойным кликом на Windows без установленного Python.
+A simple antivirus based on machine learning that works **fully locally** — without external API keys, without registration, and without sending files to the network. Built as a single executable that runs by double-clicking on Linux without requiring Python.
 
-## Структура
+## Structure
 
 ```
 antivirus-ml/
-├── av_gui.py            # Точка входа для сборки .exe
-├── av.spec              # Конфиг PyInstaller (сборка одного exe)
-├── av                   # Entrypoint CLI (запуск через ./av)
-├── requirements.txt     # Зависимости Python
-├── .env.example         # Пример .env (только если захочешь VirusTotal)
-├── .gitignore           # .env, данные, сборка исключены из гита
+├── av_gui.py            # Entry point for .exe build
+├── av.spec              # PyInstaller config (single exe build)
+├── av                   # CLI entrypoint (run via ./av)
+├── requirements.txt     # Python dependencies
+├── .env.example         # Example .env (only if you want VirusTotal)
+├── .gitignore           # .env, data, build excluded from git
 ├── README.md
 ├── src/
-│   ├── __init__.py      # Пакет
-│   ├── config.py        # Конфиг (пути, пороги)
-│   ├── features.py      # Извлечение признаков из файлов
-│   ├── detector.py      # Детектор: сигнатуры + ML/эвристика (Windows PE)
-│   ├── api_scanner.py   # Опциональная проверка VirusTotal (только если ключ задан)
-│   ├── quarantine.py    # Карантин угроз
-│   ├── obfuscate.py     # Обфускация строк (опционально)
-│   └── cli.py           # CLI-интерфейс
-│   └── gui.py           # Графическое меню (PyQt6)
+│   ├── __init__.py      # Package
+│   ├── config.py        # Config (paths, thresholds)
+│   ├── features.py      # Feature extraction from files
+│   ├── detector.py      # Detector: signatures + ML/heuristics (Linux ELF)
+│   ├── api_scanner.py   # Optional VirusTotal scan (if key provided)
+│   ├── quarantine.py    # Quarantine module
+│   ├── obfuscate.py     # String obfuscation (optional)
+│   └── cli.py           # CLI interface
+│   └── gui.py           # Graphical interface (PyQt6)
 ├── scripts/
-│   └── generate_training_data.py  # Генератор синтетических обучающих данных
-├── data/                # Обучающие выборки (в .gitignore)
-├── models/              # Обученные модели + база сигнатур signatures.json (в .gitignore)
-└── quarantine/          # Карантин (в .gitignore)
+│   └── generate_training_data.py  # Synthetic training data generator
+├── data/                # Training samples (in .gitignore)
+├── models/              # Trained models + signatures.json (in .gitignore)
+└── quarantine/          # Quarantine (in .gitignore)
 ```
 
-## Быстрый старт (разработка, Linux)
+## Quick Start (development, Linux)
 
 ```bash
 cd /home/ulitka13/antivirus-ml
 
-# 1. Виртуальное окружение
+# 1. Virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
 
-# 2. Зависимости
+# 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Генерируем обучающие данные и обучаем модель
+# 3. Generate training data and train model
 python scripts/generate_training_data.py
 python -m src.cli train data/training_samples.csv
 
-# 4. CLI: сканирование (офлайн)
-python -m src.cli scan подозрительный_файл.exe
+# 4. CLI: scanning (offline)
+python -m src.cli scan suspicious_file
 
-# 5. GUI: графическое меню (PyQt6, современный Windows-стиль)
+# 5. GUI: graphical interface (PyQt6, modern dark theme)
 
-**Интерфейс:** боковое меню, карточки со статистикой, таблицы результатов с цветовой индикацией, тёмная тема. Запускается как самостоятельное приложение.
+**Interface:** sidebar menu, statistics cards, results tables with color coding, dark theme. Launches as a standalone application.
 
-```
+```bash
 python -m src.gui
 ```
 
-### Вкладки GUI:
-- **Сканирование** — выбор файла/папки, порог угрозы, результаты с подсветкой
-- **Карантин** — изоляция угроз, восстановление, удаление
-- **Сигнатуры** — чёрный список хешей, импорт/экспорт JSON
-- **Обучение** — обучение модели на CSV файле (`path,label`)
-- **Лог** — всё, что делает программа
+### GUI Tabs:
+- **Scan** — select file/folder, threat threshold, results with highlighting
+- **Quarantine** — isolate threats, restore, delete
+- **Signatures** — blocklist of hashes, import/export JSON
+- **Training** — train model on CSV file (`path,label`)
+- **Log** — all operations performed by the application
 
-## Сборка standalone .exe для Windows (работает без Python)
+## Building standalone binary (Linux ELF)
 
-**Важно:** `.exe` для Windows можно собрать только **на Windows** (или с кросскомпилятором mingw-w64, что сложно со scikit-learn). На Linux PyInstaller соберёт только Linux-бинарник.
-
-**Linux-сборка (для теста):**
+**Linux build:**
 ```bash
 source .venv/bin/activate
 pyinstaller av.spec --noconfirm
-# Результат: dist/ML Antivirus (Linux ELF)
+# Result: dist/ML Antivirus (Linux ELF)
 ```
 
-### На Windows:
+## How Protection Works (No Keys Required)
 
-```cmd
-cd C:\путь\к\antivirus-ml
+Level 1 — **Signatures** (`models/signatures.json`):
+- Local database of SHA-256 hashes of known threats.
+- If a file hash matches — the file is flagged as a threat instantly.
 
-# 1. Виртуальное окружение
-python -m venv .venv
-.venv\Scripts\activate
+Level 2 — **ML / Heuristics**:
+- File features are extracted: size, entropy, suspicious strings, extension, ELF header.
+- `RandomForestClassifier` (scikit-learn) or built-in heuristic estimates threat probability.
+- All calculations are done locally, nothing is sent to the internet.
 
-# 2. Зависимости
-pip install -r requirements.txt
+## Managing Signatures (Blocklist)
 
-# 3. Обучаем модель (один раз)
-python scripts\generate_training_data.py
-python -m src.cli train data\training_samples.csv
-
-# 4. Собираем .exe
-pyinstaller av.spec --noconfirm
-
-# 5. Готовый .exe здесь:
-dist\ML Antivirus.exe
-```
-
-Полученный `dist\ML Antivirus.exe` — это **однофайловое приложение**. Копируй его на любой Windows-компьютер — он запускается без Python, без установки библиотек, без интернета.
-
-## Как защита работает (без ключей)
-
-Уровень 1 — **сигнатуры** (`models/signatures.json`):
-- Локальная база SHA-256 хешей известных угроз.
-- Если хеш файла совпадает — файл помечается как угроза мгновенно.
-
-Уровень 2 — **ML / эвристика**:
-- Извлекаются признаки файла: размер, энтропия, подозрительные строки, расширение, PE-заголовок.
-- `RandomForestClassifier` (scikit-learn) или встроенная эвристика оценивают вероятность угрозы.
-- Всё считается на твоём компьютере, ничего не уходит в интернет.
-
-## Управление сигнатурами (чёрный список)
-
-Добавить файл в базу угроз вручную:
+Add a file to the threat database manually:
 
 ```python
 from src.detector import MalwareDetector
 d = MalwareDetector()
-d.add_signature('путь/к/вредоносному/файлу.exe', 'Trojan.Generic', 'trojan')
+d.add_signature('/path/to/malware/file', 'Trojan.Generic', 'trojan')
 ```
 
-После этого любой файл с таким же SHA-256 будет определять как угрозу автоматически.
+After that, any file with the same SHA-256 will be automatically detected as a threat.
 
 ## CLI
 
-| Команда | Описание |
-|---------|----------|
-| `./av scan <путь>` | Сканировать файл или директорию (офлайн) |
-| `./av scan <путь> --api` | Плюс проверка через VirusTotal (если ключ в .env) |
-| `./av scan <путь> --quarantine` | Угрозы отправить в карантин |
-| `./av train <csv>` | Обучить модель на выборке (path,label) |
-| `./av quarantine list` | Список файлов в карантине |
-| `./av quarantine restore <имя> [путь]` | Восстановить из карантина |
+| Command | Description |
+|---------|-------------|
+| `./av scan <path>` | Scan file or directory (offline) |
+| `./av scan <path> --quarantine` | Send threats to quarantine |
+| `./av train <csv>` | Train model on sample (path,label) |
+| `./av quarantine list` | List files in quarantine |
+| `./av quarantine restore <name> [path]` | Restore from quarantine |
 
-Коды выхода: `0` — чисто, `2` — найдены угрозы, `1` — ошибка.
+Exit codes: `0` — clean, `2` — threats found, `1` — error.
 
-## Про API-ключи
+## API Keys
 
-Внешний API (VirusTotal) **не требуется** для работы антивируса. Если решишь подключить — положи ключ в `.env` (файл в `.gitignore`, не попадёт в гит), установи `chmod 600 .env` и используй флаг `--api`. Основное детектирование остаётся локальным.
+External API (VirusTotal) is **not required** for the antivirus to work. If you want to enable it, place the key in `.env` (file in `.gitignore`, won't be in git), set `chmod 600 .env`, and use the `--api` flag. Primary detection remains local.
 
-## Внимание
+## Note
 
-Это демонстрационный антивирус. Для реальной защиты используйте профессиональные решения.
+This is a demonstration antivirus. For real protection, use professional solutions.

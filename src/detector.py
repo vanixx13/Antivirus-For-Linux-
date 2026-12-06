@@ -1,12 +1,11 @@
-"""Локальный ML-детектор вредоносного ПО (фокус на Linux).
+"""Local ML-based malware detector for Linux.
 
-Работает полностью офлайн — никаких внешних ключей и API не требуется.
-Уровни защиты:
-1. Сигнатурный уровень — SHA-256 хеш против локальной базы signatures.json
-2. ML/эвристика — RandomForest (scikit-learn) или встроенная эвристика
-   с расширенным анализом ELF-заголовков Linux
-3. Linux-специфичные проверки — cron, systemd, SSH-ключи, LD_PRELOAD,
-   setuid/setgid, /dev/shm, скрытые файлы
+Works fully offline — no external API keys or services required.
+Protection levels:
+1. Signature-based detection — SHA-256 hash compared against local signatures.json database
+2. ML/heuristics — RandomForest (scikit-learn) or built-in heuristic with advanced ELF header analysis
+3. Linux-specific checks — cron, systemd, SSH keys, LD_PRELOAD,
+   setuid/setgid, /dev/shm, hidden files
 """
 from __future__ import annotations
 
@@ -24,7 +23,7 @@ from .config import MODEL_PATH, THREAT_THRESHOLD
 from .features import FEATURE_ORDER, extract_features, feature_vector
 
 # --------------------------------------------------------------------------- #
-# Сигнатурный уровень (локальная база угроз)
+# Signature level (local threat database)
 # --------------------------------------------------------------------------- #
 SIGNATURES_PATH = MODEL_PATH.parent / "signatures.json"
 
@@ -38,7 +37,7 @@ def sha256_file(file_path: str | Path) -> str:
 
 
 class SignatureDB:
-    """Локальная база хешей известных угроз."""
+    """Local database of hashes for known threats."""
 
     def __init__(self, path: str | Path = SIGNATURES_PATH) -> None:
         self.path = Path(path)
@@ -126,7 +125,7 @@ class SignatureDB:
 
 
 # --------------------------------------------------------------------------- #
-# ML-детектор
+# ML detector
 # --------------------------------------------------------------------------- #
 _HEURISTIC_WEIGHTS: Dict[str, float] = {
     "entropy": 0.10,
@@ -150,7 +149,7 @@ _HEURISTIC_WEIGHTS: Dict[str, float] = {
 
 
 class MalwareDetector:
-    """Локальный детектор: сигнатуры + ML/эвристика с Linux ELF-анализом."""
+    """Local detector: signatures + ML/heuristics with Linux ELF analysis."""
 
     def __init__(self, model_path: str | Path | None = None) -> None:
         self.model_path = Path(model_path) if model_path else MODEL_PATH
@@ -159,7 +158,7 @@ class MalwareDetector:
         self.signatures = SignatureDB()
         self._load_model()
 
-    # -- модель -------------------------------------------------------- #
+    # -- model -------------------------------------------------------- #
     def _load_model(self) -> None:
         if self.model_path.exists():
             try:
@@ -175,7 +174,7 @@ class MalwareDetector:
         with open(self.model_path, "wb") as fh:
             pickle.dump(self.model, fh)
 
-    # -- обучение ------------------------------------------------------ #
+    # -- training ------------------------------------------------------ #
     def train(self, samples: List[Tuple[str, int]]) -> None:
         X: List[List[float]] = []
         y: List[int] = []
@@ -216,14 +215,14 @@ class MalwareDetector:
             "p_malware": len(mal_rows) / max(len(X), 1),
         }
 
-    # -- признаки ------------------------------------------------------ #
+    # -- features ------------------------------------------------------ #
     def _extract_all_features(self, file_path: str | Path) -> Dict:
         return extract_features(file_path)
 
     def _feature_vector(self, feats: Dict) -> List[float]:
         return [float(feats.get(name, 0)) for name in FEATURE_ORDER]
 
-    # -- предсказание -------------------------------------------------- #
+    # -- prediction -------------------------------------------------- #
     def predict_proba(self, file_path: str | Path) -> float:
         feats = self._extract_all_features(file_path)
         x = [self._feature_vector(feats)]
@@ -309,7 +308,7 @@ class MalwareDetector:
 
         return min(score, 1.0)
 
-    # -- сканирование -------------------------------------------------- #
+    # -- scanning -------------------------------------------------- #
     def scan_file(self, file_path: str | Path) -> Dict:
         path = Path(file_path)
         exists = path.exists()
@@ -332,7 +331,7 @@ class MalwareDetector:
         if not exists:
             return result
 
-        # 1. Сигнатуры
+        # 1. Signatures
         sig_found, sig_name, sig_type = self.signatures.contains(path)
         if sig_found:
             result["is_threat"] = True
@@ -345,7 +344,7 @@ class MalwareDetector:
             result["elf_info"] = {k: v for k, v in result["features"].items() if k.startswith(("is_elf", "elf_", "has_", "is_", "in_", "shebang", "script"))}
             return result
 
-        # 2. ML / эвристика
+        # 2. ML / heuristics
         proba = self.predict_proba(path)
         result["threat_probability"] = round(proba, 4)
         result["is_threat"] = proba >= THREAT_THRESHOLD
@@ -367,6 +366,6 @@ class MalwareDetector:
         results.sort(key=lambda r: r["threat_probability"], reverse=True)
         return results
 
-    # -- сигнатуры ----------------------------------------------------- #
+    # -- signatures ----------------------------------------------------- #
     def add_signature(self, file_path: str | Path, name: str | None = None, ftype: str | None = None) -> str:
         return self.signatures.add(file_path, name, ftype)

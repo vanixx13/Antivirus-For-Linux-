@@ -1,7 +1,7 @@
-"""Внешний API-сканер (опционально).
+"""External API scanner (optional).
 
-Работает только если пользователь сам ввёл ключ VirusTotal в .env.
-По умолчанию антивирус функционирует полностью офлайн без каких-либо ключей.
+Works only if user manually enters VirusTotal API key in .env.
+The antivirus operates fully offline by default with no API keys required.
 """
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ class VirusTotalScanner:
         return bool(self.api_key)
 
     def scan_by_hash(self, file_path: str | Path) -> Optional[ApiScanResult]:
-        """Поиск файла по хешу в базе VirusTotal (не загружает файл)."""
+        """Search for file by hash in VirusTotal database (does not upload the file)."""
         if not self.available():
             return None
         digest = sha256(file_path)
@@ -109,7 +109,7 @@ class VirusTotalScanner:
         )
 
     def upload_and_scan(self, file_path: str | Path) -> Optional[ApiScanResult]:
-        """Загрузить файл на VirusTotal для анализа."""
+        """Upload file to VirusTotal for analysis."""
         if not self.available():
             return None
         from .config import MAX_FILE_SIZE_MB
@@ -163,7 +163,7 @@ class VirusTotalScanner:
 
 
 def scan_with_external_api(file_path: str | Path) -> Optional[ApiScanResult]:
-    """Сканировать через VirusTotal, если ключ настроен. Иначе None."""
+    """Scan with VirusTotal if API key is configured. Otherwise None."""
     vt = VirusTotalScanner()
     if vt.available():
         return vt.scan(file_path)
